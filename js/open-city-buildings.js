@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { createPreWarBuildingMaterial, createCurtainWallMaterial, WALL_KINDS } from './tsl-materials.js';
 import { districtAt } from './city-config.js';
 import { GEO } from './geodata.js';
+import { createShophouseRows } from './shophouses.js';
 
 // js/open-city-buildings.js
 // The real buildings of a city built from OpenStreetMap (GEO.buildings: footprints with courtyards, the heights of
@@ -148,6 +149,8 @@ function buildOpenCityBuildings(scene) {
   const up = new THREE.Vector3(0, 1, 0);
   const v2 = (pts, k) => new THREE.Vector2(pts[k * 2], pts[k * 2 + 1]);
 
+  // (a city with shophouse rows, js/shophouses.js: they take over the walls & roofs of its shophouses)
+  const rows = GEO.shophouseFronts ? createShophouseRows(buildings) : null;
   buildings.forEach((b, bi) => {
     const outer = b.rings[0];
     const n = outer.length / 2;
@@ -156,7 +159,8 @@ function buildOpenCityBuildings(scene) {
     cx /= n;
     cz /= n;
     const r = hash(cx, cz);
-    const facade = facadeOf(b, districtAt(cx, cz), r);
+    const style = districtAt(cx, cz);
+    const facade = facadeOf(b, style, r);
     const tone = hash(cz, cx);
     const shopFront = SHOPHOUSE.includes(facade) || b.type === 'retail' || b.type === 'commercial';
     const kind = b.bottom > 3 ? WALL_KINDS.rear : shopFront ? WALL_KINDS.shop : WALL_KINDS.entry;
@@ -166,6 +170,13 @@ function buildOpenCityBuildings(scene) {
     const wallColliders = [];
     // a canopy (covered walkways, shelters) is a roof on posts: no walls, nothing to bump into
     const canopy = b.type === 'roof';
+    if (rows && !canopy && b.bottom < 1 && b.rings.length === 1 && (SHOPHOUSE.includes(facade) || (facade === CONCRETE && b.top < 60)) && (style === 'shophouses' || !HOME_TYPES.has(b.type))) {
+      const box = orientedBox(outer);
+      const boxy = !!box && Math.abs(ringArea(outer)) > box.area * 0.85;
+      rows.add(b, bi, { box, boxy, roofPos, roofCol, colliders, obbCollider });
+      footprints.push({ pts: outer, h: b.top });
+      return;
+    }
     for (const ring of canopy ? [] : b.rings) {
       const m = ring.length / 2;
       for (let k = 0; k < m; k++) {
@@ -240,6 +251,7 @@ function buildOpenCityBuildings(scene) {
   roofs.name = 'CityBuildings_roofs';
   group.add(roofs);
 
+  if (rows) group.add(...rows.meshes());
   scene.add(group);
   console.info(`[buildings] ${buildings.length} buildings from OpenStreetMap: ${wallCount} walls, ${roofPos.length / 9} roof triangles, ${colliders.length} colliders in ${Math.round(performance.now() - t0)} ms`);
   return { group, colliders, allBlocks: [{ footprints }], update: () => {}, updateLights: null };

@@ -187,6 +187,8 @@ export async function buildCity(cityOrId, { out, data } = {}) {
   // type in their neighbourhood. A building drawn in parts (building:part) is its parts, unless they all stand above its
   // own height (a tower on its podium).
   let buildings = null;
+  const landmarkShapes = {};
+  const mosques = [];
   const groundFootprints = []; // rings standing on the ground (trees can't grow there)
   if (fs.existsSync(path.join(dir, 'osm_buildings.json'))) {
     const LEVEL = 3.2;
@@ -213,10 +215,21 @@ export async function buildCity(cityOrId, { out, data } = {}) {
     // the outlines of the landmarks the city models by hand (config.landmarks: way ids)
     const hidden = new Set((city.landmarks || []).flatMap((l) => l.hide || []));
     let hiddenCount = 0;
+    // (`hide` names ways by id and relations as 'r<id>'; with `shapes: true` their outlines go to GEO.landmarkShapes)
+    const shaped = new Set((city.landmarks || []).filter((l) => l.shapes).flatMap((l) => l.hide || []));
     const items = [];
     for (const e of els) {
       const t = e.tags || {};
-      if (e.type === 'way' && hidden.has(e.id)) {
+      const hideKey = e.type === 'way' ? e.id : `r${e.id}`;
+      if (hidden.has(hideKey)) {
+        if (shaped.has(hideKey)) {
+          const [shape] = areaPolygons(e, toWorld, 1).sort((a, b) => Math.abs(ringArea(b.outer)) - Math.abs(ringArea(a.outer)));
+          if (shape) {
+            const o = rdpRing(shape.outer, 0.25);
+            if (ringArea(o) > 0) o.reverse();
+            landmarkShapes[hideKey] = flat(o);
+          }
+        }
         // (no trees where the modelled landmark stands either)
         if (!(num(t.min_height) > 0)) for (const { outer } of areaPolygons(e, toWorld, 8)) groundFootprints.push(outer);
         hiddenCount++;
@@ -231,7 +244,7 @@ export async function buildCity(cityOrId, { out, data } = {}) {
         if (!landAt(cx, cz) || !pointInRing(cx, cz, fetched)) continue;
         if (ringArea(o) > 0) o.reverse();
         const hs = holes.map((h) => rdpRing(h, 0.3)).filter((h) => h.length >= 3).map((h) => (ringArea(h) < 0 ? h.reverse() : h));
-        const type = t.building && t.building !== 'yes' ? t.building : t['building:part'] && t['building:part'] !== 'yes' ? t['building:part'] : 'yes';
+        const type = /^(masjid|surau)\b/i.test(t.name || '') || t.building === 'musalla' ? 'mosque' : t.building && t.building !== 'yes' ? t.building : t['building:part'] && t['building:part'] !== 'yes' ? t['building:part'] : 'yes';
         const area = Math.abs(ringArea(o));
         let top = num(t.height) > 0 ? num(t.height) : levelsOf(t) > 0 ? levelsOf(t) * LEVEL : 0;
         const tagged = top > 0;
@@ -239,15 +252,25 @@ export async function buildCity(cityOrId, { out, data } = {}) {
         let bottom = num(t.min_height) > 0 ? num(t.min_height) : num(t['building:min_level']) > 0 ? num(t['building:min_level']) * LEVEL : 0;
         if (type === 'roof') { bottom = Math.max(bottom, top - 0.6, 2.6); top = Math.max(top, bottom + 0.4); } // canopies & covered walkways
         if (top - bottom < 0.3) continue;
-        items.push({ part, type, outer: o, holes: hs, cx, cz, top, bottom, area });
+        items.push({ name: t.name || '', part, tagged, domed: t['building:shape'] === 'dome' || t['roof:shape'] === 'dome' || t['roof:shape'] === 'onion', type, outer: o, holes: hs, cx, cz, top, bottom, area });
       }
     }
     // Outlines whose parts start at the ground are drawn by their parts
     const parts = items.filter((b) => b.part);
+    // (a mosque's parts without heights of their own stand as high as a mosque, not as their district's towers)
+    const mosqueParts = new Map();
+    if (city.mosques) {
+      for (const m of items) {
+        if (m.part || m.type !== 'mosque') continue;
+        const own = parts.filter((p) => pointInRing(p.cx, p.cz, m.outer));
+        for (const p of own) { p.type = 'mosque'; if (!p.tagged) p.top = Math.max(p.bottom + 0.4, m.top); }
+        mosqueParts.set(m, own);
+      }
+    }
     const CELL = 64;
     const partCells = new Map();
     for (const p of parts) { const k = `${Math.floor(p.cx / CELL)},${Math.floor(p.cz / CELL)}`; if (!partCells.has(k)) partCells.set(k, []); partCells.get(k).push(p); }
-    const kept = items.filter((b) => {
+    let kept = items.filter((b) => {
       if (b.part) return true;
       const bb = bbox(b.outer);
       for (let i = Math.floor(bb.x0 / CELL); i <= Math.floor(bb.x1 / CELL); i++) {
@@ -258,6 +281,40 @@ export async function buildCity(cityOrId, { out, data } = {}) {
       return true;
     });
     const types = [...new Set(kept.map((b) => b.type))];
+    // Mosques (config `mosques`): where a dome fits best on each (the point furthest inside its outline, and how far),
+    // and the corner for a minaret (js/kl-landmarks.js)
+    if (city.mosques) {
+      const edgeDist = (x, z, r) => r.reduce((d, a, i) => {
+        const b = r[(i + 1) % r.length], dx = b[0] - a[0], dz = b[1] - a[1];
+        const s = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1e-9)));
+        return Math.min(d, Math.hypot(a[0] + dx * s - x, a[1] + dz * s - z));
+      }, Infinity);
+      const modelled = new Set();
+      for (const b of items) {
+        if (b.part || b.type !== 'mosque' || b.area < 120 || !pointInRing(b.cx, b.cz, fetched)) continue;
+        const bb = bbox(b.outer);
+        let best = { d: 0 };
+        for (let x = bb.x0; x < bb.x1; x += 1) for (let z = bb.z0; z < bb.z1; z += 1) {
+          if (!pointInRing(x, z, b.outer)) continue;
+          const d = edgeDist(x, z, b.outer);
+          if (d > best.d) best = { x, z, d };
+        }
+        // (where its dome is mapped, there)
+        const own = mosqueParts.get(b) || [];
+        const domed = own.filter((p) => p.domed).sort((a, c) => c.area - a.area)[0];
+        if (domed) best = { x: domed.cx, z: domed.cz, d: Math.sqrt(domed.area / Math.PI) / 0.7 };
+        if (best.d < 3) continue;
+        const under = own.filter((p) => pointInRing(best.x, best.z, p.outer));
+        const top = under.length ? Math.max(...under.map((p) => p.top)) : b.top;
+        // (one mapped as a plain outline is drawn whole, in arches, by js/kl-landmarks.js)
+        const drawn = !own.length && !b.holes.length;
+        const far = b.outer.reduce((m, p) => (Math.hypot(p[0] - best.x, p[1] - best.z) > Math.hypot(m[0] - best.x, m[1] - best.z) ? p : m));
+        mosques.push({ name: b.name, x: q(best.x), z: q(best.z), r: q(best.d), top: q(top), area: Math.round(b.area), corner: flat([far]), ...(drawn ? { outline: flat(b.outer) } : {}) });
+        if (drawn) { modelled.add(b); if (b.bottom < 3) groundFootprints.push(b.outer); }
+      }
+      kept = kept.filter((b) => !modelled.has(b));
+      log(`${mosques.length} mosques & suraus given domes; ${Object.keys(landmarkShapes).length} landmark outlines`);
+    }
     // Neighbours next to each other (64 m cells, row by row): every coordinate is a short step from the one before
     const cellKey = (b) => Math.floor(b.cz / CELL) * 1e6 + Math.floor(b.cx / CELL);
     kept.sort((a, b) => cellKey(a) - cellKey(b) || a.cx - b.cx);
@@ -439,6 +496,9 @@ export async function buildCity(cityOrId, { out, data } = {}) {
     trees,
     buildings,
     vehicles: city.vehicles || null,
+    ...(Object.keys(landmarkShapes).length ? { landmarkShapes } : {}),
+    ...(city.mosques ? { mosques } : {}),
+    ...(city.shophouseFronts ? { shophouseFronts: true } : {}),
     enforcement,
     lawns
   };

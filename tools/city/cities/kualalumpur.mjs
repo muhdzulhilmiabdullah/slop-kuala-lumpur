@@ -35,6 +35,8 @@ export default {
     { id: 'merdeka118', name: 'Merdeka 118', sub: 'Jalan Hang Jebat', at: [3.1414, 101.7005] },
     { id: 'dataran', name: 'Dataran Merdeka', sub: 'Jalan Raja', at: [3.1478, 101.6935] },
     { id: 'masjidjamek', name: 'Masjid Jamek', sub: 'Jalan Tun Perak', at: [3.1489, 101.6958] },
+    { id: 'samad', name: 'Bangunan Sultan Abdul Samad', sub: 'Jalan Raja', at: [3.1486, 101.6943] },
+    { id: 'negara', name: 'Masjid Negara', sub: 'Jalan Perdana', at: [3.1417, 101.6917] },
     { id: 'petaling', name: 'Petaling Street', sub: 'Chinatown', at: [3.1440, 101.6975] },
     { id: 'pavilion', name: 'Pavilion KL', sub: 'Bukit Bintang', at: [3.1489, 101.7133] },
     { id: 'jalanalor', name: 'Jalan Alor', sub: 'Bukit Bintang', at: [3.1457, 101.7087] },
@@ -64,7 +66,21 @@ export default {
     shape: 'evergreen',
     shapes: { raintree: 'raintree', palm: 'palm' }
   },
-  landmarks: [],
+  // Shophouse rows with five-foot ways & shuttered fronts (js/shophouses.js); domes & minarets on the mapped mosques
+  // (js/kl-landmarks.js)
+  shophouseFronts: true,
+  mosques: true,
+  // Landmarks modelled on their mapped outlines (js/kl-landmarks.js) instead of standing as plain walls: way ids, and
+  // relations as 'r<id>'
+  landmarks: [
+    { id: 'jamek', name: 'Masjid Jamek', shapes: true, hide: [581467267, 581467268, 581467269, 581467270, 581467271, 581467272, 581467273, 581467274] },
+    { id: 'samad', name: 'Bangunan Sultan Abdul Samad', shapes: true, hide: [
+      801337963, 23768010, 629004713, 629006669, 629004708, 629006261, 'r8755485', 'r8751727', 628749436, 'r8752587', 628817565,
+      628733684, 628733685, 628733686, 628749442, 628749756, 628817557, 628817558, 628817559, 628817560, 628817561, 628817562,
+      629004710, 629004711, 629004712, 629007359, 629007360, 629007361, 629185453, 629185454, 629185737, 629185809,
+      'r8751728', 'r8751734', 'r8752585', 'r8752586'] },
+    { id: 'negara', name: 'Masjid Negara', shapes: true, hide: [585264338, 122007489, 585264342, 585264343, 585264344, 'r16545812'] }
+  ],
   // The city around the centre, streamed in tiles of buildings & main roads (Bangsar, Mont Kiara, Setapak, Ampang, Cheras)
   island: { box: [3.07, 101.62, 3.225, 101.785], fetchCell: 0.055, tile: 1500 },
   // No sea around it: the ground carries on past the mapped area (js/city-tiles.js)

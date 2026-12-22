@@ -9,6 +9,7 @@ import { buildLandmarks } from './landmarks.js';
 import { buildCityBlocks } from './buildings.js';
 import { buildOpenCityBuildings } from './open-city-buildings.js';
 import { buildSingaporeLandmarks } from './singapore-landmarks.js';
+import { buildKLLandmarks } from './kl-landmarks.js';
 import { CityTiles } from './city-tiles.js';
 import { loadIslandRoads } from './island-roads.js';
 import { createIslandTraffic } from './island-traffic.js';
@@ -142,7 +143,8 @@ async function initApp() {
   const cityBlocks = (CITY.open && buildOpenCityBuildings(scene)) || buildCityBlocks(scene);
   markInit('blocks');
   // Singapore's modelled landmarks (Marina Bay Sands, the Flyer) stand where their mapped outlines were left out
-  const cityLandmarks = CITY.open && CITY.id === 'singapore' ? buildSingaporeLandmarks(scene) : null;
+  // (and Kuala Lumpur's: Masjid Jamek, Masjid Negara, the Sultan Abdul Samad Building, the mosques' domes)
+  const cityLandmarks = !CITY.open ? null : CITY.id === 'singapore' ? buildSingaporeLandmarks(scene) : CITY.id === 'kualalumpur' ? buildKLLandmarks(scene) : null;
   if (cityLandmarks && cityBlocks.allBlocks[0]) cityBlocks.allBlocks[0].footprints.push(...cityLandmarks.footprints);
   markInit('cityLandmarks');
   // The rest of the island (tools/city/tiles.mjs), streamed in tiles of buildings & main roads around the camera
