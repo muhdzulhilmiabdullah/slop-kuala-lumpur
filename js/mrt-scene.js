@@ -12,7 +12,7 @@ import { MrtCar, RouteDisplay, FLOOR, HALF_W, DOORS } from './mrt-car.js';
 // A car's local frame: +z forward (the way it runs), +x to its left, y up from the rail; its floor 1.1 m up. The
 // platform is on its right (-x), as at an island platform between the two tracks, where the doors open.
 
-const BOGIE = 8; // m from a car's middle to its bogies
+const BOGIE = 8; // m from a 23 m car's middle to its bogies
 
 const TUBE_R = 3.1;
 const TUBE_SEG = 6; // m: a tunnel ring
@@ -82,11 +82,12 @@ class MrtTrain {
   place(track, front) {
     const L = this.line.carLength;
     const a = this._a, b = this._b;
+    const bogie = (BOGIE * L) / 23;
     for (let i = 0; i < this.cars.length; i++) {
       const mid = front - (i + 0.5) * L;
       // (on its two bogies, so it rounds a curve as a car does)
-      trackPoint(track, mid + BOGIE, a);
-      trackPoint(track, mid - BOGIE, b);
+      trackPoint(track, mid + bogie, a);
+      trackPoint(track, mid - bogie, b);
       const car = this.cars[i];
       car.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
       const dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
@@ -232,9 +233,9 @@ class MrtStation {
     this.group.name = `MRT station ${stop.station.name}`;
     const p = trackPoint(track, stop.s, {});
     this.underground = p.y < -3;
-    this.s0 = stop.s - PLATFORM / 2;
-    this.s1 = stop.s + PLATFORM / 2;
-    const H = PLATFORM;
+    const H = track.line.kind ? Math.min(PLATFORM, track.line.cars * track.line.carLength + 14) : PLATFORM; // (KL's trains are shorter)
+    this.s0 = stop.s - H / 2;
+    this.s1 = stop.s + H / 2;
     const geos = { hall: [], floor: [], psd: [], light: [] };
     // (local frame as a car's: the platform on the right, -x; the other track across to the left, +x)
     const edge = HALF_W + 0.15; // the platform's edge from the track's centre

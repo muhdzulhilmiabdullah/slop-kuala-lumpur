@@ -22,7 +22,7 @@ import { makeFrame } from './frame.mjs';
 const log = (...a) => console.log('[mrt]', ...a);
 
 // The lines the rides take (in service), each by its relations' ref
-const LINES = [
+const SG_LINES = [
   { id: 'NSL', code: 'NS', name: 'North-South Line', colour: '#d42e12', driverless: false },
   { id: 'EWL', code: 'EW', name: 'East-West Line', colour: '#009645', driverless: false },
   { id: 'NEL', code: 'NE', name: 'North East Line', colour: '#9900aa', driverless: true },
@@ -30,6 +30,8 @@ const LINES = [
   { id: 'DTL', code: 'DT', name: 'Downtown Line', colour: '#005ec4', driverless: true },
   { id: 'TEL', code: 'TE', name: 'Thomson-East Coast Line', colour: '#9d5b25', driverless: true }
 ];
+const LEVEL_UP = 6.5; // m: one viaduct's rails over another's where they cross (a city's own lines)
+const SHORT_TUNNEL = 350; // m: an underpass shorter than this stays at the ground (a city's own lines)
 const TUNNEL_Y = -17; // m: an underground line's rails (platforms ~2-3 storeys down)
 const VIADUCT_Y = 10; // m: an elevated line's rails
 const GROUND_Y = 0.6;
@@ -40,6 +42,9 @@ const yes = (v) => v === 'yes' || v === 'true' || v === '1';
 
 export async function buildMrt(cityId, { data, out } = {}) {
   const city = await loadCity(cityId);
+  // a city's own lines (config `rail`), else Singapore's
+  const rail = city.rail || null;
+  const LINES = rail ? rail.lines : SG_LINES;
   const dir = data || path.join(dataDir(city), 'mrt');
   const outFile = out || fileURLToPath(new URL(`../../tiles/${city.id}/mrt.json`, import.meta.url));
   const GEO = (await import(new URL(`../../js/${city.id}-geodata.js`, import.meta.url).href)).GEO;
@@ -52,24 +57,29 @@ export async function buildMrt(cityId, { data, out } = {}) {
   // --- Stations: the station nodes / areas with a ref of a line we take ('NS25;EW13'), and their exits --------------
   const lineOfCode = new Map(LINES.map((l, i) => [l.code, i]));
   // (and the branches' codes: the Changi Airport branch of the East-West Line, the Circle Line's Marina Bay extension)
-  lineOfCode.set('CG', 1);
-  lineOfCode.set('CE', 3);
+  if (!rail) {
+    lineOfCode.set('CG', 1);
+    lineOfCode.set('CE', 3);
+  }
   const stations = [];
   const stationByName = new Map();
-  const norm = (n) => (n || '').toLowerCase().replace(/\s+(mrt|lrt)?\s*(station|interchange)?$/i, '').replace(/[^a-z0-9]/g, '');
+  // ('KJ10 KLCC', 'AG7 SP7 KJ13 Masjid Jamek', 'MR1 KL Sentral (Monorail)': the codes are in the names in KL)
+  const plain = (n) => (rail ? String(n || '').replace(/^((?:[A-Z]{2}\d+[A-Z]?|ERL)[\s;/]+)+/, '').replace(/\s*\(.*\)$/, '').trim() : n);
+  const norm = (n) => (plain(n) || '').toLowerCase().replace(/\s+(mrt|lrt)?\s*(station|interchange)?$/i, '').replace(/[^a-z0-9]/g, '');
   for (const e of places) {
     const t = e.tags || {};
     if (!(t.railway === 'station' || t.public_transport === 'station')) continue;
-    const codes = String(t.ref || '').split(/[;/,]\s*/).map((c) => c.trim().toUpperCase()).filter((c) => lineOfCode.has(c.replace(/\d.*$/, '')));
+    const codes = (rail ? `${t.ref || ''};${(String(t.name || '').match(/\b[A-Z]{2}\d+[A-Z]?\b/g) || []).join(';')}` : String(t.ref || '')).split(/[;/,]\s*/).map((c) => c.trim().toUpperCase()).filter((c) => lineOfCode.has(c.replace(/\d.*$/, '')));
     if (!codes.length || !t.name) continue;
     const lon = e.lon ?? e.center?.lon;
     const lat = e.lat ?? e.center?.lat;
     if (lon === undefined) continue;
     const [x, z] = toWorld(lon, lat);
-    const key = norm(t['name:en'] || t.name);
+    const label = rail ? t.name : t['name:en'] || t.name;
+    const key = norm(label);
     let s = stationByName.get(key);
     if (!s) {
-      s = { name: (t['name:en'] || t.name).replace(/\s+(MRT|LRT)\s+Station$/i, ''), codes: [], x, z, n: 0, exits: [] };
+      s = { name: plain(label).replace(/\s+(MRT|LRT)\s+Station$/i, ''), codes: [], x, z, n: 0, exits: [] };
       stationByName.set(key, s);
       stations.push(s);
     }
@@ -95,18 +105,21 @@ export async function buildMrt(cityId, { data, out } = {}) {
   // --- Tracks: each line's route relations (one a direction), their ways chained into one line, their stops on it ---
   const tracks = [];
   const used = new Set();
+  const drafts = [];
   for (const r of routes) {
     if (r.type !== 'relation') continue;
     const t = r.tags || {};
-    const li = LINES.findIndex((l) => l.id === t.ref);
-    if (li < 0 || t.route !== 'subway') continue;
+    const li = LINES.findIndex((l) => (l.ref || l.id) === t.ref);
+    if (li < 0 || (!rail && t.route !== 'subway')) continue;
     // the Circle Line's loops overlap its two ends' services: the end to end runs only
     if (/loop/i.test(t.name || '')) continue;
-    const ways = r.members.filter((m) => m.type === 'way' && (m.role === '' || m.role === 'route')).map((m) => byId.get(`way${m.ref}`)).filter((w) => w && w.geometry && w.tags && /subway|light_rail|rail/.test(w.tags.railway || ''));
+    const ways = r.members.filter((m) => m.type === 'way' && (m.role === '' || m.role === 'route')).map((m) => byId.get(`way${m.ref}`)).filter((w) => w && w.geometry && w.tags && /subway|light_rail|rail|monorail/.test(w.tags.railway || ''));
     const stops = r.members.filter((m) => m.type === 'node' && /^stop/.test(m.role)).map((m) => byId.get(`node${m.ref}`)).filter(Boolean);
     if (ways.length < 1 || stops.length < 2) continue;
     // chain the ways end to end, each turned to carry on from the one before (or reaching back to the nearer end)
-    const runs = ways.map((w) => ({ pts: w.geometry.map((g) => { const [x, z] = toWorld(g.lon, g.lat); return [x, z]; }), kind: kindOf(w.tags) }));
+    const runs = ways.map((w) => ({ pts: w.geometry.map((g) => { const [x, z] = toWorld(g.lon, g.lat); return [x, z]; }), kind: rail ? klKind(w.tags) : kindOf(w.tags), layer: Number(w.tags.layer) || 1 }));
+    // (a passage through a building carries on as the way before it)
+    runs.forEach((w, i) => { if (!w.kind) w.kind = runs[i - 1]?.kind || runs.find((o) => o.kind)?.kind || 'ground'; });
     const chain = [];
     const kinds = [];
     const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
@@ -125,14 +138,30 @@ export async function buildMrt(cityId, { data, out } = {}) {
         const last = chain[chain.length - 1];
         if (last && d2(last, q) < 0.25) continue;
         chain.push(q);
-        kinds.push(runs[i].kind);
+        kinds.push(runs[i]);
       }
     }
     // resample every STEP m, carrying each point's kind
     const line = resample(chain, kinds, STEP);
+    if (rail) {
+      // (room for a train to stand with its middle at a terminus mapped to its buffers)
+      extend(line, STEP, 18);
+      line.reverse();
+      extend(line, STEP, 18);
+      line.reverse();
+      for (let i = 0; i < line.length; i++) {
+        const a = i;
+        while (i + 1 < line.length && line[i + 1].kind === line[a].kind) i++;
+        if (line[a].kind === 'tunnel' && (i - a) * STEP < SHORT_TUNNEL) for (let k = a; k <= i; k++) line[k].kind = 'ground';
+      }
+    }
     // heights from the kinds, eased at the gradient
-    const y = line.map((p) => (p.kind === 'tunnel' ? TUNNEL_Y : p.kind === 'bridge' ? VIADUCT_Y : GROUND_Y));
-    easeHeights(y, STEP, GRADE);
+    const y = line.map((p) => (p.kind === 'tunnel' ? (rail ? -14 : TUNNEL_Y) : p.kind === 'bridge' ? VIADUCT_Y : GROUND_Y));
+    drafts.push({ li, line, y, stops });
+  }
+  if (rail) raiseCrossings(drafts, LINES);
+  for (const { li, line, y, stops } of drafts) {
+    easeHeights(y, STEP, rail ? 0.075 : GRADE); // (light rail climbs steeper)
     // the stops, in order along it (each the nearest point at or beyond the one before)
     const out = [];
     let from = 0;
@@ -145,7 +174,7 @@ export async function buildMrt(cityId, { data, out } = {}) {
         if (d < bd) { bd = d; bi = i; }
       }
       if (bi < 0) continue;
-      const name = (n.tags && (n.tags['name:en'] || n.tags.name)) || '';
+      const name = (n.tags && ((!rail && n.tags['name:en']) || n.tags.name)) || '';
       // the station: by name, else the nearest
       let si = stations.indexOf(stationByName.get(norm(name)));
       if (si < 0) {
@@ -160,8 +189,28 @@ export async function buildMrt(cityId, { data, out } = {}) {
     }
     if (out.length < 2) continue;
     // (trim the track to a little past its first and last stops: depots and sidings beyond are no part of a ride)
-    const i0 = Math.max(0, Math.round(out[0][1] / STEP) - 40);
-    const i1 = Math.min(line.length - 1, Math.round(out[out.length - 1][1] / STEP) + 40);
+    const towards = stations[out[out.length - 1][0]].name;
+    let i0 = Math.max(0, Math.round(out[0][1] / STEP) - 40);
+    let i1 = Math.min(line.length - 1, Math.round(out[out.length - 1][1] / STEP) + 40);
+    // (a city's own lines run on past its mapped area: only the longest stretch inside it, by its stops, up to its edge)
+    if (rail && city.island) {
+      const [s0, w0, n0, e0] = city.island.box;
+      const c = [toWorld(w0, s0), toWorld(e0, s0), toWorld(w0, n0), toWorld(e0, n0)];
+      const bx0 = Math.max(c[0][0], c[2][0]), bx1 = Math.min(c[1][0], c[3][0]), bz0 = Math.max(c[2][1], c[3][1]), bz1 = Math.min(c[0][1], c[1][1]);
+      const inside = (i) => line[i].x > bx0 && line[i].x < bx1 && line[i].z > bz0 && line[i].z < bz1;
+      let best = null;
+      for (let i = i0; i <= i1; i++) {
+        if (!inside(i)) continue;
+        const a = i;
+        while (i < i1 && inside(i + 1)) i++;
+        const n = out.filter((st) => st[1] / STEP >= a + 20 && st[1] / STEP <= i - 20).length;
+        if (!best || n > best.n) best = { a, b: i, n };
+      }
+      if (!best || best.n < 2) continue;
+      const lo = best.a > i0 ? best.a + 20 : i0, hi = best.b < i1 ? best.b - 20 : i1; // (no station right at the map's edge)
+      i0 = best.a; i1 = best.b;
+      out.splice(0, out.length, ...out.filter((st) => st[1] / STEP >= lo && st[1] / STEP <= hi));
+    }
     // the points kept: those a straight run between its neighbours misses by more than 12 cm, across or in height
     const keep = simplify(line, y, i0, i1, 0.12, out.map((st) => Math.round(st[1] / STEP)));
     // each point's x, z, y in dm from the point before (the first from the origin), and its distance along the track
@@ -176,7 +225,6 @@ export async function buildMrt(cityId, { data, out } = {}) {
     }
     // (each stop at one of the kept points: by its index among them)
     for (const s of out) s[1] = along.indexOf(Math.round(s[1] / STEP));
-    const towards = stations[out[out.length - 1][0]].name;
     const key = `${li}:${out.map((s) => s[0]).join(',')}`;
     if (used.has(key)) continue;
     used.add(key);
@@ -189,8 +237,9 @@ export async function buildMrt(cityId, { data, out } = {}) {
   const index = new Map(usedStations.map((s, i) => [stations.indexOf(s), i]));
   for (const t of tracks) for (const s of t.stops) s[0] = index.get(s[0]);
   const json = {
-    credit: 'MRT lines, stations and exits © OpenStreetMap contributors (ODbL)',
+    credit: rail?.credit || 'MRT lines, stations and exits © OpenStreetMap contributors (ODbL)',
     lines: LINES,
+    ...(rail?.links ? { links: rail.links.map((l) => l.map((n) => usedStations.indexOf(stationByName.get(norm(n))))).filter(([a, b]) => a >= 0 && b >= 0) } : {}),
     stations: usedStations.map((s) => ({
       name: s.name,
       codes: s.codes.sort(),
@@ -235,6 +284,53 @@ function simplify(line, y, i0, i1, tol, must = []) {
   return out;
 }
 
+// As kindOf, for lines whose stations are mapped as passages through their buildings: undefined for a passage of no level
+function klKind(t) {
+  const layer = Number(t.layer) || 0;
+  if (layer < 0) return 'tunnel';
+  if (yes(t.bridge) || t.bridge === 'viaduct' || layer > 0 || t.embankment === 'yes') return 'bridge';
+  if (t.tunnel === 'building_passage' || (t.covered && !t.tunnel)) return undefined;
+  return yes(t.tunnel) ? 'tunnel' : 'ground';
+}
+
+// `n` points carried straight on past the line's end
+function extend(line, step, n) {
+  const e = line[line.length - 1], b = line[Math.max(0, line.length - 6)];
+  const L = Math.hypot(e.x - b.x, e.z - b.z) || 1;
+  for (let i = 1; i <= n; i++) line.push({ ...e, x: e.x + ((e.x - b.x) / L) * step * i, z: e.z + ((e.z - b.z) / L) * step * i });
+}
+
+// Where two lines' viaducts cross, the one of the higher `layer` (else the later line) goes over the other. Lines that
+// share their way (the Ampang & Sri Petaling lines) stay together.
+function raiseCrossings(drafts, lines) {
+  const C = 16;
+  const grid = new Map();
+  drafts.forEach((d, k) => d.line.forEach((p, i) => {
+    const key = `${Math.floor(p.x / C)},${Math.floor(p.z / C)}`;
+    if (!grid.has(key)) grid.set(key, []);
+    grid.get(key).push([k, i]);
+  }));
+  const raise = drafts.map(() => new Set());
+  drafts.forEach((d, k) => d.line.forEach((p, i) => {
+    if (d.y[i] < 4) return;
+    const cx = Math.floor(p.x / C), cz = Math.floor(p.z / C);
+    for (let a = cx - 1; a <= cx + 1; a++) for (let b = cz - 1; b <= cz + 1; b++) for (const [k2, i2] of grid.get(`${a},${b}`) || []) {
+      const o = drafts[k2];
+      if (o.li === d.li || o.y[i2] < 4 || (lines[d.li].shares && lines[d.li].shares === lines[o.li].shares)) continue;
+      const q = o.line[i2];
+      if (Math.hypot(p.x - q.x, p.z - q.z) > 7) continue;
+      const u = d.line[Math.min(d.line.length - 1, i + 2)], v = o.line[Math.min(o.line.length - 1, i2 + 2)];
+      const turn = Math.abs(Math.sin(Math.atan2(u.x - p.x, u.z - p.z) - Math.atan2(v.x - q.x, v.z - q.z)));
+      if (turn < 0.2) continue;
+      if (p.layer > q.layer || (p.layer === q.layer && d.li > o.li)) raise[k].add(i);
+    }
+  }));
+  drafts.forEach((d, k) => {
+    if (raise[k].size) log(`${lines[d.li].id}: over another line at ${raise[k].size} points`);
+    for (const i of raise[k]) for (let j = Math.max(0, i - 3); j <= Math.min(d.y.length - 1, i + 3); j++) d.y[j] = VIADUCT_Y + LEVEL_UP;
+  });
+}
+
 function kindOf(t) {
   if (yes(t.tunnel) || t.tunnel === 'building_passage' || Number(t.layer) < 0 || Number(t.level) < 0) return 'tunnel';
   if (yes(t.bridge) || t.bridge === 'viaduct' || Number(t.layer) > 0 || t.embankment === 'yes') return 'bridge';
@@ -252,13 +348,13 @@ function resample(pts, kinds, step) {
     let s = carry;
     while (s < L) {
       const t = s / L;
-      out.push({ x: ax + (bx - ax) * t, z: az + (bz - az) * t, kind: kinds[i + 1] });
+      out.push({ x: ax + (bx - ax) * t, z: az + (bz - az) * t, kind: kinds[i + 1].kind, layer: kinds[i + 1].layer });
       s += step;
     }
     carry = s - L;
   }
   const last = pts[pts.length - 1];
-  out.push({ x: last[0], z: last[1], kind: kinds[kinds.length - 1] });
+  out.push({ x: last[0], z: last[1], kind: kinds[kinds.length - 1].kind, layer: kinds[kinds.length - 1].layer });
   return out;
 }
 

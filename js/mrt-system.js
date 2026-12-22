@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { parseMrt, planTrip, nearestStation, trackPoint, MrtRide } from './mrt.js';
 import { MrtTrain, MrtTunnel, MrtStation, buildViaducts, FLOOR, HALF_W, DOORS } from './mrt-scene.js';
+import { RailLife } from './rail-life.js';
 import { MrtAudio } from './mrt-audio.js';
 import { mrtDaylight } from './mrt-car.js';
 
@@ -64,17 +65,22 @@ class MrtSystem {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`${url}: ${res.status}`);
     this.net = parseMrt(await res.json());
-    this.viaducts = buildViaducts(this.scene, this.net);
+    // (a city whose lines say their kind has its trains running all the time, on their own viaducts: js/rail-life.js)
+    this.life = this.net.lines.some((l) => l.kind) ? new RailLife(this.scene, this.net) : null;
+    this.viaducts = this.life ? this.life.viaducts : buildViaducts(this.scene, this.net);
     this.root.updateMatrixWorld(true);
     console.info(`[mrt] ${this.net.lines.length} lines, ${this.net.stations.length} stations, ${this.viaducts.decks} viaduct spans on ${this.viaducts.piers} piers`);
     return this.net;
   }
 
+  /** Each frame, riding or not: the city's trains (js/rail-life.js) */
+  tick(elapsed, camera) { this.life?.update(elapsed, camera, this.ride, this.stations); }
+
   nearest(x, z) { return this.net ? nearestStation(this.net, x, z) : null; }
 
   /** Ride from the station nearest (x0, z0) to the one nearest (x1, z1); false (and why, as a toast) if it can't */
   rideBetween(x0, z0, x1, z1, name) {
-    if (!this.net) { this.onToast('The MRT is still loading'); return false; }
+    if (!this.net) { this.onToast('The trains are still loading'); return false; }
     const a = this.nearest(x0, z0);
     const b = this.nearest(x1, z1);
     if (!a || !b) return false;

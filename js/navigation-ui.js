@@ -18,6 +18,11 @@ const WORDS = { left: 'Turn left', right: 'Turn right', keepleft: 'Keep left', k
 function setupNavigationUI({ navigator, mapSystem, controllerManager, selectMode, closePopovers, teleport = null, mrt = null }) {
   // (no MRT here: no MRT way on the strip or the map's menu)
   const WAYS = mrt ? HOW : HOW.filter((w) => w !== 'mrt');
+  // (Kuala Lumpur's trains are the LRT, the MRT and the monorail)
+  if (mrt && CITY.id === 'kualalumpur' && typeof document !== 'undefined') {
+    document.querySelectorAll?.('[data-driver="mrt"]').forEach((b) => { b.textContent = 'Train'; });
+    document.querySelectorAll?.('[data-go="mrt"] .pop-name').forEach((b) => { b.textContent = 'Take the train here'; });
+  }
   if (!mrt && typeof document !== 'undefined') document.querySelectorAll?.('[data-driver="mrt"], [data-go="mrt"]').forEach((b) => b.remove());
   const $ = (id) => document.getElementById(id);
   const panel = $('nav-panel');

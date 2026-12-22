@@ -893,7 +893,7 @@ async function initApp() {
   const routeNavigator = new Navigator({ network: trafficSystem.network, trafficSystem, islandTraffic, controllerManager, audioSystem, resolveNetwork });
   // The MRT (js/mrt-system.js, tiles/<city>/mrt.json): its viaducts across the island, and rides on its trains, from
   // the station nearest you to the one nearest where you're going (the ways strip's MRT, the map's Take the MRT here)
-  const mrtSystem = cityTiles?.index && CITY.id === 'singapore' ? new MrtSystem({
+  const mrtSystem = cityTiles?.index && (CITY.id === 'singapore' || CITY.id === 'kualalumpur') ? new MrtSystem({
     scene, audioSystem, cameraSystem,
     onToast: (text) => navigationUI?.toast(text, 2600),
     // under the ground nothing of the street is seen; the pedestrian crowds draw garbage across the view from below
@@ -1162,6 +1162,7 @@ async function initApp() {
     cameraSystem.update(dt, elapsed);
     // riding the MRT: the view is from the train
     if (mrtSystem?.riding) mrtSystem.update(dt);
+    mrtSystem?.tick(elapsed, cameraSystem.camera);
     binoculars.update(dt, elapsed);
     if (binoculars.active !== document.body.classList.contains('binoculars-up')) document.body.classList.toggle('binoculars-up', binoculars.active);
     if (airForce) watchFlypast(dt, elapsed);

@@ -8,6 +8,8 @@ python3 -m http.server 8137 --bind 127.0.0.1    # then open http://127.0.0.1:813
 
 KL's own touches: Chinatown's and Chow Kit's shophouse rows, with five-foot ways you can walk along, shuttered windows, clay roofs and signboards (`js/shophouses.js`); Masjid Jamek, Masjid Negara and the Sultan Abdul Samad Building, modelled low-poly on their mapped outlines (`js/kl-landmarks.js`). The other mosques and suraus get a typical dome, arches and, on the larger ones, a minaret, not each one's own design; shop names, paint colours and the style of each shophouse are made up too.
 
+Trains run on the Kelana Jaya, Ampang, Sri Petaling, Kajang and Putrajaya lines and the monorail, on viaducts and through tunnels along their mapped routes, as far as the map goes (`js/rail-life.js`). Ride them with Train on the strip above the travel modes, then Navigate or a tap on the map. The routes and stations are OpenStreetMap's; the trains, station buildings, track heights and timetable are typical ones, and the cabins are Slop Singapore's in KL's colours. The lines are built with `node tools/city/mrt.mjs kualalumpur`, after `tiles.mjs`, which clears the folder they go in.
+
 Around the centre, Bangsar, Mont Kiara, Setapak, Ampang and Cheras stream in as simpler tiles of buildings and main roads (`tiles/kualalumpur/`).
 
 KL is described in `tools/city/cities/kualalumpur.mjs`; see [Cities](#cities) to rebuild it. Most building heights are estimates (OpenStreetMap has few), and trees in parks and woods are filled in rather than surveyed. Singapore still runs at `?city=singapore`.

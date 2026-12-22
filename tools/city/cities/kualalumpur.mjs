@@ -83,6 +83,21 @@ export default {
   ],
   // The city around the centre, streamed in tiles of buildings & main roads (Bangsar, Mont Kiara, Setapak, Ampang, Cheras)
   island: { box: [3.07, 101.62, 3.225, 101.785], fetchCell: 0.055, tile: 1500 },
+  // The rail lines in service (tools/city/mrt.mjs, js/mrt.js; `ref`: their route relations' ref; `codes`: their stations'
+  // prefix). `cars` & `carLength` (m) are the ridden train's, whose cabin needs cars of 18 m or more; top: m/s
+  rail: {
+    lines: [
+      { id: 'KJL', ref: 'KJ', code: 'KJ', name: 'Kelana Jaya Line', colour: '#e0115f', kind: 'lrt', driverless: true, cars: 4, carLength: 18, top: 22.2, headway: 180 },
+      { id: 'AGL', ref: 'AG', code: 'AG', name: 'Ampang Line', colour: '#fe8e10', kind: 'lrt', driverless: false, cars: 6, carLength: 18, top: 19.4, headway: 420, shares: 'sentul' },
+      { id: 'SPL', ref: 'SP', code: 'SP', name: 'Sri Petaling Line', colour: '#8a1a2b', kind: 'lrt', driverless: false, cars: 6, carLength: 18, top: 19.4, headway: 420, shares: 'sentul' },
+      { id: 'KGL', ref: '9', code: 'KG', name: 'Kajang Line', colour: '#008000', kind: 'mrt', driverless: true, cars: 4, carLength: 23, top: 25, headway: 300 },
+      { id: 'PYL', ref: '12', code: 'PY', name: 'Putrajaya Line', colour: '#e8b800', kind: 'mrt', driverless: true, cars: 4, carLength: 23, top: 25, headway: 330 },
+      { id: 'MRL', ref: 'MR', code: 'MR', name: 'KL Monorail', colour: '#7dba00', kind: 'monorail', driverless: false, cars: 2, carLength: 21, top: 16.7, headway: 300 }
+    ],
+    // Stations of two names joined by a walkway: a change of line on foot
+    links: [['KL Sentral', 'Muzium Negara'], ['Plaza Rakyat', 'Merdeka'], ['Dang Wangi', 'Bukit Nanas']],
+    credit: 'LRT, MRT & monorail lines, stations and exits © OpenStreetMap contributors (ODbL)'
+  },
   // No sea around it: the ground carries on past the mapped area (js/city-tiles.js)
   inland: true,
   labels: [

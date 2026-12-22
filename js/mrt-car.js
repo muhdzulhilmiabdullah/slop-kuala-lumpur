@@ -39,6 +39,13 @@ const SCHEMES = {
   NEL: { seat: '#5874de', priority: '#b8323d', shell: '#a9adb3', handle: '#3654d2', screen: 'bars' }, // C751C
   CCL: { seat: '#1a9a8f', priority: '#1a9a8f', shell: '#1a9a8f', handle: '#ece6d4', screen: 'bars' }, // C830
   DTL: { seat: '#76b8ec', priority: '#cf3a3c', shell: '#9fa4aa', handle: '#4aa8e2', screen: 'panel' }, // C951
+  // Kuala Lumpur's (js/mrt.js: the cabin's Singapore's, in KL's colours)
+  KJL: { seat: '#3d5fa8', priority: '#c23a68', shell: '#8f98a3', handle: '#e4e6e8', screen: 'glass' },
+  AGL: { seat: '#e08a2a', priority: '#c23a3a', shell: '#8f98a3', handle: '#e4e6e8', screen: 'bars' },
+  SPL: { seat: '#8a2a3a', priority: '#e0a33a', shell: '#8f98a3', handle: '#e4e6e8', screen: 'bars' },
+  KGL: { seat: '#2f7d4a', priority: '#c9402f', shell: '#8c9197', handle: '#e4e6e8', screen: 'panel' },
+  PYL: { seat: '#4a4f57', priority: '#e8b800', shell: '#8c9197', handle: '#e8b800', screen: 'panel' },
+  MRL: { seat: '#5f9a1e', priority: '#d8392f', shell: '#8f98a3', handle: '#e4e6e8', screen: 'glass' },
   TEL: { seat: '#d8392f', priority: '#efc21f', shell: '#8c9197', handle: '#d23a2f', screen: 'glass' } // T251
 };
 

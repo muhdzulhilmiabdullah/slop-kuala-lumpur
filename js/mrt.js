@@ -24,7 +24,7 @@ const TRANSFER_COST = 300; // s: a change of line, for the trip planner (the wal
 
 /** The network from mrt.json: { lines, stations, tracks, linesAt(station) } */
 function parseMrt(json) {
-  const lines = json.lines.map((l, i) => ({ ...l, index: i, cars: CARS[l.id] || 4, carLength: CAR_LENGTH[l.id] || 23, top: TOP_SPEED[l.id] || 22 }));
+  const lines = json.lines.map((l, i) => ({ ...l, index: i, cars: CARS[l.id] || l.cars || 4, carLength: CAR_LENGTH[l.id] || l.carLength || 23, top: TOP_SPEED[l.id] || l.top || 22 }));
   const stations = json.stations.map((s, i) => ({ ...s, index: i, exits: s.exits || [] }));
   const tracks = json.tracks.map((t, ti) => {
     const n = t.pts.length / 3;
@@ -48,6 +48,8 @@ function parseMrt(json) {
   }
   return {
     lines, stations, tracks, credit: json.credit,
+    // (stations of two names joined by a walkway: [station, station])
+    links: (json.links || []).map(([a, b]) => [stations[a], stations[b]]),
     linesAt: (station) => [...(at.get(station) || [])]
   };
 }
@@ -164,8 +166,9 @@ function planTrip(net, from, to) {
       const run = track.stops[k + 1].s - st.s;
       push(t, k + 1, d + run / 14 + DWELL, [t, k, 'ride']);
     }
-    // or change here (to another line, or the same line's other way)
-    for (const [t2, k2] of atStation.get(st.station)) {
+    // or change here (to another line, or the same line's other way), or at a station a walkway joins to it
+    const walks = net.links.flatMap(([a, b]) => (a === st.station ? atStation.get(b) || [] : b === st.station ? atStation.get(a) || [] : []));
+    for (const [t2, k2] of [...atStation.get(st.station), ...walks]) {
       if (t2 === t) continue;
       push(t2, k2, d + (net.tracks[t2].line === track.line ? TRANSFER_COST * 2 : TRANSFER_COST), [t, k, 'change']);
     }
@@ -368,4 +371,4 @@ class MrtRide {
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-export { parseMrt, planTrip, nearestStation, trackPoint, indexAt, MrtRide, CARS, TOP_SPEED };
+export { speedLimits, ACCEL, BRAKE, parseMrt, planTrip, nearestStation, trackPoint, indexAt, MrtRide, CARS, TOP_SPEED };
