@@ -22,17 +22,17 @@ function inCity(city, body) {
   return JSON.parse(r.stdout);
 }
 
-test('Singapore is the default city and New York is ?city=nyc', () => {
-  assert.equal(inCity('', 'return config.CITY.id;'), 'singapore');
-  assert.equal(inCity('atlantis', 'return config.CITY.id;'), 'singapore', 'an unknown city falls back to the default');
+test('Kuala Lumpur is the default city and New York is ?city=nyc', () => {
+  assert.equal(inCity('', 'return config.CITY.id;'), 'kualalumpur');
+  assert.equal(inCity('atlantis', 'return config.CITY.id;'), 'kualalumpur', 'an unknown city falls back to the default');
   const out = inCity('nyc', 'const { vehicles, ...city } = config.CITY; return { city, taxi: vehicles.taxis[0], blocks: config.BLOCKS.length, same: config.BLOCKS === nyc.BLOCKS };');
   assert.deepEqual(out.city, { id: 'nyc', name: 'New York', short: 'NY', open: false, driveSide: 'right', units: 'imperial' });
   assert.equal(out.taxi, 0xffbe14, 'yellow cabs');
   assert.ok(out.same && out.blocks > 2000);
 });
 
-test('a city built from OpenStreetMap serves the whole city-config.js interface', () => {
-  const out = inCity('singapore', `
+for (const [id, name, short, minBlocks] of [['singapore', 'Singapore', 'SG', 1000], ['kualalumpur', 'Kuala Lumpur', 'KL', 700]]) test(`${name}, built from OpenStreetMap, serves the whole city-config.js interface`, () => {
+  const out = inCity(id, `
     const names = (m) => Object.keys(m).sort();
     const { SPAWN } = config;
     return {
@@ -53,9 +53,9 @@ test('a city built from OpenStreetMap serves the whole city-config.js interface'
   `);
   assert.ok(out.sameNames, 'the same exports as nyc-config.js');
   assert.deepEqual(out.missing, []);
-  assert.deepEqual(out.city, { id: 'singapore', name: 'Singapore', short: 'SG', open: true, driveSide: 'left', units: 'metric' });
-  assert.ok(out.taxis.length > 1 && !out.taxis.includes(0xffbe14), "Singapore's taxi fleet");
-  assert.ok(out.blocks > 1000 && out.roads > 500 && out.land > 0);
+  assert.deepEqual(out.city, { id, name, short, open: true, driveSide: 'left', units: 'metric' });
+  assert.ok(out.taxis.length > 1 && !out.taxis.includes(0xffbe14), "the city's own taxi fleet");
+  assert.ok(out.blocks > minBlocks && out.roads > 500 && out.land > 0);
   assert.equal(out.spawnInBlock, false, 'the start is on a street');
   assert.ok(out.spawnX > out.spawnShore.westX && out.spawnX < out.spawnShore.eastX, 'the start is on land');
   assert.match(out.label, /\w+ & \w+|\w+/);

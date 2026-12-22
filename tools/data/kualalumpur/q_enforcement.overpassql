@@ -1,0 +1,1 @@
+[out:json][timeout:180];(node["highway"~"^(toll_gantry|speed_camera)$"](3.122,101.67800000000001,3.174,101.729);way["highway"="toll_gantry"](3.122,101.67800000000001,3.174,101.729);node["enforcement"](3.122,101.67800000000001,3.174,101.729);relation["type"="enforcement"](3.122,101.67800000000001,3.174,101.729););out geom;

@@ -1,0 +1,87 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-22T15:49:59Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 14353984561,
+  "lat": 3.1351888,
+  "lon": 101.6952935,
+  "tags": {
+    "highway": "speed_camera"
+  }
+},
+{
+  "type": "node",
+  "id": 14364404836,
+  "lat": 3.1297038,
+  "lon": 101.7108628,
+  "tags": {
+    "highway": "speed_camera"
+  }
+},
+{
+  "type": "node",
+  "id": 14377654500,
+  "lat": 3.1386349,
+  "lon": 101.7211537,
+  "tags": {
+    "highway": "speed_camera"
+  }
+},
+{
+  "type": "node",
+  "id": 14401932510,
+  "lat": 3.1398720,
+  "lon": 101.6972703,
+  "tags": {
+    "highway": "speed_camera"
+  }
+},
+{
+  "type": "node",
+  "id": 14404418649,
+  "lat": 3.1577119,
+  "lon": 101.7037824,
+  "tags": {
+    "highway": "speed_camera",
+    "maxspeed": "60"
+  }
+},
+{
+  "type": "node",
+  "id": 14418794301,
+  "lat": 3.1588662,
+  "lon": 101.7015774,
+  "tags": {
+    "highway": "speed_camera",
+    "maxspeed": "50"
+  }
+},
+{
+  "type": "node",
+  "id": 14419850132,
+  "lat": 3.1505626,
+  "lon": 101.7060275,
+  "tags": {
+    "highway": "speed_camera"
+  }
+},
+{
+  "type": "node",
+  "id": 14503458503,
+  "lat": 3.1603918,
+  "lon": 101.6963067,
+  "tags": {
+    "highway": "speed_camera",
+    "maxspeed": "50"
+  }
+}
+
+  ]
+}

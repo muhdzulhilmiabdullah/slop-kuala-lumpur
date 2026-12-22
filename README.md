@@ -1,3 +1,17 @@
+# Slop Kuala Lumpur
+
+Central Kuala Lumpur in the browser, at 1:1 scale from OpenStreetMap: KLCC, Bukit Bintang, Chinatown, Dataran Merdeka, Chow Kit, Kampung Baru, TRX and KL Sentral, on foot, by teksi, by bicycle or by helicopter, driving on the left. Built with [three.js](https://threejs.org/).
+
+```sh
+python3 -m http.server 8137 --bind 127.0.0.1    # then open http://127.0.0.1:8137/
+```
+
+KL is described in `tools/city/cities/kualalumpur.mjs`; see [Cities](#cities) to rebuild it. Most building heights are estimates (OpenStreetMap has few), and trees in parks and woods are filled in rather than surveyed. Singapore still runs at `?city=singapore`.
+
+It is a fork of [Slop Singapore](https://github.com/zz85/slop-singapore), itself from mrdoob's [Slop New York](https://github.com/mrdoob/slop-newyork). Slop Singapore's own README follows.
+
+---
+
 # Slop Singapore
 
 A Singapore city simulation built with [three.js](https://threejs.org/), WebGPURenderer, and TSL. Explore Singapore's Central Area — the CBD and Marina Bay, Chinatown, the Civic District, Bugis, Little India, Orchard — on foot, by car, by bicycle, by helicopter or in an RSAF F-15SG fighter jet, with its traffic keeping left.

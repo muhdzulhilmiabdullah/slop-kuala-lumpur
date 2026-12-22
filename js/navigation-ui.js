@@ -49,7 +49,7 @@ function setupNavigationUI({ navigator, mapSystem, controllerManager, selectMode
     const t = Math.max(0, Math.round(s));
     return t >= 60 ? `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : `${t}s`;
   };
-  const money = (v) => `$${v.toFixed(2)}`;
+  const money = (v) => `${CITY.id === 'kualalumpur' ? 'RM' : '$'}${v.toFixed(2)}`;
 
   function toast(text, ms = 1400) {
     if (!el.toast) return;

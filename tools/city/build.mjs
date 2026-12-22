@@ -425,7 +425,7 @@ export async function buildCity(cityOrId, { out, data } = {}) {
     city: city.id,
     name: city.name,
     short: city.short || city.id.slice(0, 2).toUpperCase(),
-    frame: { lat0: city.origin.lat, lon0: city.origin.lon, bearingDeg, origin: city.origin.label, units: 'm', sidewalk: city.sidewalk, strip: city.strip, driveSide: city.driveSide },
+    frame: { lat0: city.origin.lat, lon0: city.origin.lon, bearingDeg, origin: city.origin.label, units: 'm', sidewalk: city.sidewalk, strip: city.strip, driveSide: city.driveSide, ...(city.inland ? { inland: true } : {}) },
     detail: flat(detail),
     land: landRegions.map((r) => [r.outer, ...r.holes].map(flat)),
     water: water.map((w) => ({ name: w.name, ring: flat(w.ring) })),

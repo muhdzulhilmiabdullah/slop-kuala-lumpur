@@ -58,7 +58,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   const overpass = fileURLToPath(new URL('../overpass.sh', import.meta.url));
   const todo = Object.entries(islandQueries(city)).filter(([key]) => force || !fs.existsSync(path.join(dir, `${key}.json`)));
   // the island's trees (NParks' inventory, tools/city/fetch.mjs fetchTrees) across the island box
-  if (city.trees && (force || !fs.existsSync(path.join(dir, 'trees.csv')))) {
+  if (city.trees && city.trees.source !== 'osm' && (force || !fs.existsSync(path.join(dir, 'trees.csv')))) {
     console.log(`[island] trees from ${city.trees.url} ...`);
     fs.writeFileSync(path.join(dir, 'trees.csv'), await fetchTrees(city, { box: city.island.box }));
     console.log('[island] trees: wrote trees.csv');

@@ -3,6 +3,7 @@ import { Fn, uv, float, vec2, vec3, vec4, color, mix, step, fract, floor, sin, d
 import { cityUniforms } from './tsl-materials.js';
 import { buildTileArrays, createLandMask, islandGround } from './city-tiles-build.js';
 import { decodePNG } from './png-decode.js';
+import { GEO } from './geodata.js';
 
 // js/city-tiles.js
 // The rest of the island beyond the detailed city: its land, and its buildings and main roads streamed in tiles around
@@ -321,6 +322,20 @@ class CityTiles {
       else this.readGroundHere();
     }
     this.group.add(this.land);
+    // an inland city (config `inland`): the ground carries on to the horizon around the mapped area, not the sea
+    if (GEO.frame.inland) {
+      const R = 30000;
+      const around = new THREE.Shape([[-R, -R], [R, -R], [R, R], [-R, R]].map(([x, y]) => new THREE.Vector2(x, y)));
+      for (const [outer] of this.index.land) {
+        const hole = new THREE.Path();
+        for (let k = 0; k < outer.length; k += 2) (k ? hole.lineTo(outer[k], -outer[k + 1]) : hole.moveTo(outer[k], -outer[k + 1]));
+        around.holes.push(hole);
+      }
+      const ground = new THREE.Mesh(new THREE.ShapeGeometry(around, 1).rotateX(-Math.PI / 2).translate(0, -0.1, 0),
+        new THREE.MeshStandardNodeMaterial({ color: 0x3f5a30, roughness: 0.95, metalness: 0 }));
+      ground.name = 'InlandGround';
+      this.group.add(ground);
+    }
     this.byKey = new Map(this.index.tiles.map((t) => [`${t.i},${t.j}`, t]));
     this.landMask = createLandMask(this.index.land);
     console.info(`[tiles] ${this.index.tiles.length} island tiles of ${this.index.tile} m (${this.index.tiles.reduce((n, t) => n + t.buildings, 0)} buildings)`);

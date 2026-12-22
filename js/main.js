@@ -253,8 +253,8 @@ async function initApp() {
   cameraSystem.driverSide = CITY.driveSide === 'left' ? 1 : -1;
   const touchControls = new TouchControls(controllerManager);
   const soundButton = document.getElementById('btn-sound');
-  // A tropical city (Singapore) has its koels, cicadas and thunderstorms
-  const tropical = CITY.open && CITY.id === 'singapore';
+  // A tropical city (Singapore, Kuala Lumpur) has its koels, cicadas and thunderstorms
+  const tropical = CITY.open && (CITY.id === 'singapore' || CITY.id === 'kualalumpur');
   // The RSAF's other F-15SGs (js/air-force.js): a wingman for the jet, a flypast to order, from the Air Force menu
   const airForce = airbases ? createAirForce(scene, controllerManager) : null;
   const audioSystem = new CityAudioSystem({ controllerManager, trafficSystem, highwayTraffic, streetDetails, islandTraffic, aircraft: airForce?.aircraft }, {
@@ -395,6 +395,10 @@ async function initApp() {
   const CAMERAS = CITY.open ? CAMERA_PRESETS.filter((p) => p.category === 'follow' || p.id === 'drone') : CAMERA_PRESETS;
   const cameraOffered = (id) => CAMERAS.some((p) => p.id === id);
   for (const btn of document.querySelectorAll('[data-camera]')) if (!cameraOffered(btn.dataset.camera)) btn.remove();
+  // (a city without runways, js/airbases.js, has no jet to fly, nor its air force)
+  const hasJet = !CITY.open || !!airbases;
+  if (!hasJet) for (const id of ['mode-jet', 'btn-airforce', 'airforce-popover']) document.getElementById(id)?.remove();
+  if (CITY.open && !hasJet) controllerManager.entities.jet.mesh.visible = false;
   const modeButtons = document.querySelectorAll('[data-mode]');
   const cameraButtons = document.querySelectorAll('[data-camera]');
   const timeButtons = document.querySelectorAll('[data-time]');
@@ -416,7 +420,7 @@ async function initApp() {
   const hudQuat = new THREE.Quaternion();
   const gamepadControls = new GamepadControls(controllerManager, cameraSystem, {
     onCycleMode: (step) => {
-      const modes = ['person', 'car', 'cyclist', 'helicopter', 'jet'];
+      const modes = ['person', 'car', 'cyclist', 'helicopter', ...(hasJet ? ['jet'] : [])];
       selectMode(modes[(modes.indexOf(controllerManager.activeMode) + step + modes.length) % modes.length]);
     },
     onCycleCamera: cycleCamera,
@@ -961,7 +965,7 @@ async function initApp() {
         selectMode('helicopter');
         break;
       case 'KeyJ':
-        if (!e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) selectMode('jet');
+        if (hasJet && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) selectMode('jet');
         break;
       case 'Digit5':
         selectCamera('chase', true);

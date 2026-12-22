@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { signalPhase } from './city-config.js';
-import { GEO } from './geodata.js';
+import { GEO, CITY_ID } from './geodata.js';
 import { poleCollider } from './street-colliders.js';
 
 // js/open-city-enforcement.js
@@ -274,7 +274,9 @@ function createNotices() {
 
 // Running a red light in Singapore: a $400 composition fine and 12 demerit points (the detailed city's red light
 // cameras and the island's lights, js/island-signals.js)
-const RED_LIGHT_FINE = ['RED LIGHT CAMERA', 'You ran a red light · $400 fine & 12 demerit points', true, 'camera'];
+// (Malaysia: a compound of up to RM300)
+const MALAYSIA = CITY_ID === 'kualalumpur';
+const RED_LIGHT_FINE = ['RED LIGHT CAMERA', `You ran a red light · ${MALAYSIA ? 'RM300 compound' : '$400 fine & 12 demerit points'}`, true, 'camera'];
 
 // Singapore's penalties for speeding (composition fine & demerit points by how far over the limit)
 function speedingFine(over) {
@@ -348,7 +350,7 @@ function createEnforcement(group, network) {
         if (over < 5) continue;
         c.last = time;
         const [fine, points] = speedingFine(over);
-        say('SPEED CAMERA', `${Math.round(kmh)} km/h in a ${c.limit} km/h zone · ${fine} fine & ${points} demerit points`, true, 'camera');
+        say('SPEED CAMERA', `${Math.round(kmh)} km/h in a ${c.limit} km/h zone · ${MALAYSIA ? 'compound of up to RM300' : `${fine} fine & ${points} demerit points`}`, true, 'camera');
       }
       for (const c of redCams) {
         if (!c.node || time - c.last < 15 || Math.abs(v) < 3) continue;

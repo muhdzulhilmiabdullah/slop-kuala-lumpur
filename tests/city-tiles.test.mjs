@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildTiles } from '../tools/city/tiles.mjs';
 import { islandQueries } from '../tools/city/fetch-island.mjs';
 import { decodePNG } from '../tools/city/png.mjs';
@@ -273,11 +274,11 @@ test('the tile worker: reads the land use once, hands it back, and plants the ti
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url) => (url === 'landuse.png' ? new Response(png) : url === 'tile.json' ? new Response(JSON.stringify(tile)) : new Response('', { status: 404 }));
   try {
-    const dir = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'js');
+    const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'js');
     const file = path.join(dir, `.city-tiles-worker.test.${process.pid}.mjs`);
     fs.writeFileSync(file, src);
     try {
-      await import(file);
+      await import(pathToFileURL(file).href);
     } finally {
       fs.rmSync(file, { force: true });
     }

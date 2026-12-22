@@ -6,6 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadCity, dataDir } from './config.mjs';
+import { osmTreesCSV, treeQuery } from './osm-trees.mjs';
 
 // The Overpass queries of a city's layers, over its detail box grown by its margin
 export function queries(city) {
@@ -14,6 +15,8 @@ export function queries(city) {
   const bb = `(${s - m},${w - m},${n + m},${e + m})`;
   const area = (filter) => `way${filter}${bb};relation${filter}${bb};`;
   return {
+    // (a city without a tree inventory: its trees from OpenStreetMap)
+    ...(city.trees?.source === 'osm' ? { trees: treeQuery(bb) } : {}),
     roads: `[out:json][timeout:240];way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|pedestrian)(_link)?$"]${bb};out geom;`,
     coast: `[out:json][timeout:180];way["natural"="coastline"]${bb};out geom;`,
     water: `[out:json][timeout:180];(${area('["natural"="water"]')}${area('["waterway"="riverbank"]')}${area('["landuse"~"^(reservoir|basin)$"]')});out geom;`,
@@ -60,7 +63,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   fs.mkdirSync(dir, { recursive: true });
   const overpass = fileURLToPath(new URL('../overpass.sh', import.meta.url));
   let failed = 0;
-  if (city.trees) {
+  if (city.trees && city.trees.source !== 'osm') {
     const out = path.join(dir, 'trees.csv');
     if (fs.existsSync(out) && !force) console.log(`[fetch] trees: have ${out}`);
     else {
@@ -76,6 +79,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     console.log(`[fetch] ${layer} ...`);
     const r = spawnSync('bash', [overpass, out, q, '4'], { stdio: 'inherit' });
     if (r.status !== 0) failed++;
+  }
+  if (city.trees?.source === 'osm' && fs.existsSync(path.join(dir, 'osm_trees.json'))) {
+    const [s, w, n, e] = city.detail, m = city.margin;
+    const { csv, count } = osmTreesCSV(JSON.parse(fs.readFileSync(path.join(dir, 'osm_trees.json'), 'utf8')).elements, [s - m, w - m, n + m, e + m]);
+    fs.writeFileSync(path.join(dir, 'trees.csv'), csv);
+    console.log(`[fetch] trees: ${count.mapped} mapped, ${count.rows} along tree rows, ${count.scattered} scattered through parks & woods`);
   }
   process.exit(failed ? 1 : 0);
 }
