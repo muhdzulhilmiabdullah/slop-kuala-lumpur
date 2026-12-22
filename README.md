@@ -8,6 +8,8 @@ python3 -m http.server 8137 --bind 127.0.0.1    # then open http://127.0.0.1:813
 
 KL's own touches: Chinatown's and Chow Kit's shophouse rows, with five-foot ways you can walk along, shuttered windows, clay roofs and signboards (`js/shophouses.js`); Masjid Jamek, Masjid Negara and the Sultan Abdul Samad Building, modelled low-poly on their mapped outlines (`js/kl-landmarks.js`). The other mosques and suraus get a typical dome, arches and, on the larger ones, a minaret, not each one's own design; shop names, paint colours and the style of each shophouse are made up too.
 
+Around the centre, Bangsar, Mont Kiara, Setapak, Ampang and Cheras stream in as simpler tiles of buildings and main roads (`tiles/kualalumpur/`).
+
 KL is described in `tools/city/cities/kualalumpur.mjs`; see [Cities](#cities) to rebuild it. Most building heights are estimates (OpenStreetMap has few), and trees in parks and woods are filled in rather than surveyed. Singapore still runs at `?city=singapore`.
 
 It is a fork of [Slop Singapore](https://github.com/zz85/slop-singapore), itself from mrdoob's [Slop New York](https://github.com/mrdoob/slop-newyork). Slop Singapore's own README follows.

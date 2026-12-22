@@ -326,11 +326,20 @@ class CityTiles {
     if (GEO.frame.inland) {
       const R = 30000;
       const around = new THREE.Shape([[-R, -R], [R, -R], [R, R], [-R, R]].map(([x, y]) => new THREE.Vector2(x, y)));
-      for (const [outer] of this.index.land) {
-        const hole = new THREE.Path();
-        for (let k = 0; k < outer.length; k += 2) (k ? hole.lineTo(outer[k], -outer[k + 1]) : hole.moveTo(outer[k], -outer[k + 1]));
-        around.holes.push(hole);
-      }
+      // (the hole is the mapped area's hull, not each piece of land: the rivers between them stay water)
+      const pts = this.index.land.flatMap(([outer]) => Array.from({ length: outer.length / 2 }, (_, k) => [outer[k * 2], -outer[k * 2 + 1]]));
+      pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+      const half = (list) => list.reduce((h, p) => {
+        while (h.length > 1) {
+          const [o, q] = [h[h.length - 2], h[h.length - 1]];
+          if ((q[0] - o[0]) * (p[1] - o[1]) - (q[1] - o[1]) * (p[0] - o[0]) > 0) break;
+          h.pop();
+        }
+        h.push(p);
+        return h;
+      }, []).slice(0, -1);
+      const hull = [...half(pts), ...half([...pts].reverse())];
+      around.holes.push(new THREE.Path(hull.map(([x, y]) => new THREE.Vector2(x, y))));
       const ground = new THREE.Mesh(new THREE.ShapeGeometry(around, 1).rotateX(-Math.PI / 2).translate(0, -0.1, 0),
         new THREE.MeshStandardNodeMaterial({ color: 0x3f5a30, roughness: 0.95, metalness: 0 }));
       ground.name = 'InlandGround';
