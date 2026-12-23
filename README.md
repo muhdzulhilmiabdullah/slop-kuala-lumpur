@@ -2,6 +2,8 @@
 
 Central Kuala Lumpur in the browser, at 1:1 scale from OpenStreetMap: KLCC, Bukit Bintang, Chinatown, Dataran Merdeka, Chow Kit, Kampung Baru, TRX and KL Sentral, on foot, by teksi, by bicycle or by helicopter, driving on the left. Built with [three.js](https://threejs.org/).
 
+**[Try it live](https://muhdzulhilmiabdullah.github.io/slop-kuala-lumpur/)**
+
 ```sh
 python3 -m http.server 8137 --bind 127.0.0.1    # then open http://127.0.0.1:8137/
 ```
