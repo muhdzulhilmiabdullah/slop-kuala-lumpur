@@ -123,7 +123,10 @@ export async function buildTiles(cityOrId, { data, out, geo } = {}) {
     return tiles.get(k);
   };
   const items = [];
+  // (not the landmarks modelled by hand: config.landmarks)
+  const modelled = new Set((city.landmarks || []).flatMap((l) => l.hide || []));
   for (const e of buildingsOSM) {
+    if (modelled.has(e.type === 'way' ? e.id : `r${e.id}`)) continue;
     const t = e.tags || {};
     const part = !t.building && !!t['building:part'];
     if (t.building === 'no' || t['building:part'] === 'no') continue;
